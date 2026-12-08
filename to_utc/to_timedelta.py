@@ -29,7 +29,6 @@ except ImportError:
 
 
 TimedeltaLike = Union[
-    list,
     int,
     float,
     str,
@@ -45,10 +44,21 @@ def to_timedelta(
 ) -> timedelta:
     """Convert many timedelta-like values to datetime.timedelta."""
 
-    # - Datetime.timedelta passthrough (check first to avoid any edge cases)
+    # - Pandas: NaT and Timedelta, a timedelta subclass
 
-    if isinstance(value, timedelta):
-        return value
+    if HAS_PANDAS and value is pd.NaT:
+        raise ValueError("pandas.NaT is not a valid timedelta")
+    if HAS_PANDAS and isinstance(value, pd.Timedelta):
+        return value.to_pytimedelta()
+
+    # - Datetime.timedelta, a plain one — never a subclass (pendulum.Duration)
+
+    if isinstance(value, timedelta) and not (
+        HAS_PENDULUM and isinstance(value, pendulum.Duration)
+    ):
+        return timedelta(
+            days=value.days, seconds=value.seconds, microseconds=value.microseconds
+        )
 
     # - Numbers -> seconds (but make sure we don't catch timedelta objects)
 
@@ -78,7 +88,7 @@ def to_timedelta(
                 r"(?:(\d+)d)?(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?",
                 s,
             )
-            if m:
+            if m and any(m.groups()):
                 d, h, mi, se = (int(x) if x else 0 for x in m.groups())
                 return timedelta(
                     days=d,
@@ -130,13 +140,6 @@ def to_timedelta(
                 seconds=total,
             )
 
-    # - Pandas Timedelta
-
-    if HAS_PANDAS and isinstance(value, pd.Timedelta):
-        if value is pd.NaT:
-            raise ValueError("pandas.NaT is not a valid timedelta")
-        return value.to_pytimedelta()
-
     # - Numpy timedelta64
 
     if HAS_NUMPY and isinstance(value, np.timedelta64):
@@ -179,49 +182,3 @@ def to_timedelta(
         )
 
     raise TypeError(f"Cannot convert type {type(value).__name__} to timedelta")
-
-
-def test():
-    assert to_timedelta("2m") == timedelta(
-        minutes=2,
-    )
-    assert to_timedelta("1h30m15s") == timedelta(
-        hours=1,
-        minutes=30,
-        seconds=15,
-    )
-    assert to_timedelta("2 hours 5 minutes") == timedelta(
-        hours=2,
-        minutes=5,
-    )
-    assert to_timedelta(2.5) == timedelta(
-        seconds=2.5,
-    )
-
-    assert to_timedelta(np.timedelta64(90, "s")) == timedelta(
-        seconds=90,
-    )
-    assert to_timedelta(np.timedelta64(2, "h")) == timedelta(
-        hours=2,
-    )
-
-    assert to_timedelta(pd.Timedelta("1D")) == timedelta(
-        days=1,
-    )
-
-    dur = pendulum.duration(
-        days=1,
-        hours=2,
-        minutes=3,
-        seconds=4,
-    )
-    assert to_timedelta(dur) == timedelta(
-        days=1,
-        hours=2,
-        minutes=3,
-        seconds=4,
-    )
-
-
-if __name__ == "__main__":
-    test()

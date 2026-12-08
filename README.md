@@ -1,6 +1,6 @@
 # to-utc
 
-Timezones are error-prone. The safest approach is to store and process datetimes in **UTC** consistently.
+Timezones are error-prone. The safest approach is to store and process datetimes in UTC consistently.
 
 ## Installation
 
@@ -11,40 +11,16 @@ pip install to-utc
 ## Usage
 
 ```python
-def to_utc(value) -> datetime:
-    """Converts any datetime-like value to a UTC-aware datetime."""
-    ...
-
-def to_naive_utc(value) -> datetime:
-    """Converts any datetime-like value to a naive UTC datetime."""
-    ...
-
-def now() -> datetime:
-    """Returns the current UTC time as a UTC-aware datetime."""
-    ...
-
-def to_timedelta(value) -> timedelta:
-    """Converts any timedelta-like value to datetime.timedelta."""
-    ...
-```
-
-## Non-goals 
-
-- Performance is not optimized. 
-
-## API Reference
-
-```python
 def to_utc(value: Union[
     datetime,
     str,
     int,
     float,
     date,
-    "pendulum.DateTime", # if pendulum installed
-    "pd.Timestamp",      # if pandas installed
-    "np.datetime64",     # if numpy installed
-    "arrow.Arrow",       # if arrow installed
+    "pendulum.DateTime", # if installed
+    "pd.Timestamp",      # if installed
+    "np.datetime64",     # if installed
+    "arrow.Arrow",       # if installed
 ]) -> datetime:
     """
     Converts any datetime-like value to a UTC-aware datetime.
@@ -76,14 +52,13 @@ def now() -> datetime:
 ...
 
 def to_timedelta(value: Union[
-    list,
     int,
     float,
     str,
     timedelta,
-    "pd.Timedelta",   # if pandas installed
-    "np.timedelta64", # if numpy installed
-    "pendulum.Duration", # if pendulum installed
+    "pd.Timedelta",      # if installed
+    "np.timedelta64",    # if installed
+    "pendulum.Duration", # if installed
 ]) -> timedelta:
     """
     - Numbers: interpreted as seconds.
@@ -94,6 +69,10 @@ def to_timedelta(value: Union[
     """
     pass
 ```
+
+## Non-goals
+
+- Performance
 
 ## License
 

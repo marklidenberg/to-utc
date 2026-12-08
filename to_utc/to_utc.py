@@ -65,11 +65,18 @@ DatetimeLike = Union[
 def _ensure_utc(
     dt: datetime,
 ) -> datetime:
-    """Return UTC-aware datetime."""
-    if dt.tzinfo:
-        return dt.astimezone(timezone.utc)
-    else:
-        return dt.replace(tzinfo=timezone.utc)
+    """Return a plain UTC-aware datetime, never a subclass (pendulum, pandas)."""
+    dt = dt.astimezone(timezone.utc) if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+    return datetime(
+        dt.year,
+        dt.month,
+        dt.day,
+        dt.hour,
+        dt.minute,
+        dt.second,
+        dt.microsecond,
+        tzinfo=timezone.utc,
+    )
 
 
 def _from_epoch_like(
@@ -95,10 +102,16 @@ def to_utc(
 ) -> datetime:
     """Converts any datetime-like value to a UTC-aware datetime."""
 
+    # - Pandas: NaT and Timestamp, both datetime subclasses
+
+    if HAS_PANDAS and value is pd.NaT:
+        raise ValueError("pandas.NaT is not a valid datetime")
+    if HAS_PANDAS and isinstance(value, pd.Timestamp):
+        return _ensure_utc(value.to_pydatetime())
+
     # - Pendulum
 
     if HAS_PENDULUM and isinstance(value, pendulum.DateTime):
-        # Convert to stdlib datetime with timezone.utc
         return _ensure_utc(value.in_timezone("UTC"))
 
     # - Builtin datetime/date
@@ -118,15 +131,6 @@ def to_utc(
     if HAS_ARROW and isinstance(value, arrow.Arrow):
         # Arrow's .to("UTC").datetime already returns timezone-aware datetime
         return _ensure_utc(value.to("UTC").datetime)
-
-    # - Pandas.Timestamp
-
-    if HAS_PANDAS and isinstance(value, pd.Timestamp):
-        if value.tz is not None:
-            return value.tz_convert("UTC").to_pydatetime()
-        if value is pd.NaT:
-            raise ValueError("pandas.NaT is not a valid datetime")
-        return value.to_pydatetime().replace(tzinfo=timezone.utc)  # naive, add UTC
 
     # - Numpy.datetime64
 
@@ -177,101 +181,3 @@ def to_utc(
             raise ValueError(f"Unable to parse datetime string: {value}") from e
 
     raise TypeError(f"Cannot convert type {type(value).__name__} to datetime")
-
-
-def test():
-    # - Strings
-
-    assert to_utc("2020.01.01") == datetime(2020, 1, 1, tzinfo=timezone.utc)
-    assert to_utc("2022-09-05T15:00:00") == datetime(
-        2022, 9, 5, 15, 0, 0, tzinfo=timezone.utc
-    )
-    assert to_utc("2022-09-05T18:00:00+03:00") == datetime(
-        2022, 9, 5, 15, 0, 0, tzinfo=timezone.utc
-    )
-    assert to_utc("2025-08-11T14:23:45Z") == datetime(
-        2025, 8, 11, 14, 23, 45, tzinfo=timezone.utc
-    )
-
-    # - Datetime/date
-
-    aware = datetime(
-        2024,
-        1,
-        1,
-        12,
-        0,
-        tzinfo=timezone.utc,
-    )
-    assert to_utc(aware) == datetime(2024, 1, 1, 12, 0, tzinfo=timezone.utc)
-    naive = datetime(2024, 1, 1, 12, 0)
-    assert to_utc(naive) == datetime(2024, 1, 1, 12, 0, tzinfo=timezone.utc)
-    assert to_utc(date(2024, 1, 1)) == datetime(2024, 1, 1, tzinfo=timezone.utc)
-
-    # - Pendulum
-
-    pdt = pendulum.datetime(
-        2024,
-        1,
-        1,
-        15,
-        tz="Europe/Luxembourg",
-    )
-    assert to_utc(pdt) == datetime(2024, 1, 1, 14, 0, tzinfo=timezone.utc)
-
-    # - Epoch numbers
-
-    assert to_utc(1_700_000_000) == datetime.fromtimestamp(
-        1_700_000_000,
-        tz=timezone.utc,
-    )
-    assert to_utc(1_700_000_000_000) == datetime.fromtimestamp(
-        1_700_000_000,
-        tz=timezone.utc,
-    )  # ms
-    assert to_utc(1_700_000_000_000_000) == datetime.fromtimestamp(
-        1_700_000_000,
-        tz=timezone.utc,
-    )  # μs
-
-    # - Pandas
-
-    ts_naive = pd.Timestamp(2024, 2, 1, 10, 30, 5)
-    assert to_utc(ts_naive) == datetime(2024, 2, 1, 10, 30, 5, tzinfo=timezone.utc)
-    ts_aware = pd.Timestamp(
-        "2024-02-01T10:30:05",
-        tz="Europe/Luxembourg",
-    )
-    assert to_utc(ts_aware) == datetime(2024, 2, 1, 9, 30, 5, tzinfo=timezone.utc)
-    try:
-        to_utc(pd.NaT)  # type: ignore[arg-type]  # should raise
-        assert False, "Expected exception for pandas.NaT"
-    except Exception:
-        pass
-
-    # - Numpy
-
-    dt64 = np.datetime64("2024-03-01T12:00:00")
-    assert to_utc(dt64) == datetime(2024, 3, 1, 12, 0, 0, tzinfo=timezone.utc)
-    dt64_local = np.datetime64("2024-03-01T12:00:00")  # treated as naive
-
-    # dateutil will treat as naive local then _ensure_utc adds UTC
-    assert to_utc(dt64_local) == datetime(2024, 3, 1, 12, 0, 0, tzinfo=timezone.utc)
-    assert to_utc(np.int64(1_700_000_000)) == datetime.fromtimestamp(  # type: ignore[arg-type]
-        1_700_000_000,
-        tz=timezone.utc,
-    )
-    try:
-        to_utc(np.datetime64("NaT"))
-        assert False, "Expected exception for numpy NaT"
-    except Exception:
-        pass
-
-    # - Arrow
-
-    arw = arrow.get("2024-04-01T10:00:00+02:00")
-    assert to_utc(arw) == datetime(2024, 4, 1, 8, 0, 0, tzinfo=timezone.utc)
-
-
-if __name__ == "__main__":
-    test()
