@@ -128,14 +128,19 @@ def to_timedelta(
             }
 
             # e.g., "2 hours 30 minutes", "1 day", "5min 10sec"
-            tokens = re.findall(r"(\d+)\s*([a-zA-Z]+)", value.lower())
-            if not tokens:
-                raise ValueError(f"Invalid timedelta string format: {value}")
+            # Match at the cursor so a sign or decimal point cannot be skipped.
+            text = value.strip().lower()
+            token = re.compile(r"(\d+)\s*([a-z]+)\s*")
+            pos = 0
             total = 0
-            for num, unit in tokens:
+            while match := token.match(text, pos):
+                num, unit = match.groups()
                 if unit not in _WORD_UNITS:
                     raise ValueError(f"Unknown time unit '{unit}' in string: {value}")
                 total += int(num) * _WORD_UNITS[unit]
+                pos = match.end()
+            if pos == 0 or pos != len(text):
+                raise ValueError(f"Invalid timedelta string format: {value}")
             return timedelta(
                 seconds=total,
             )

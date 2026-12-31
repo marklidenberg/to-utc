@@ -13,6 +13,26 @@ def test_strings():
     assert to_timedelta("2m") == snapshot(timedelta(seconds=120))
     assert to_timedelta("1h30m15s") == snapshot(timedelta(seconds=5415))
     assert to_timedelta("2 hours 5 minutes") == snapshot(timedelta(seconds=7500))
+    assert to_timedelta(" 1 HOUR\t30 minutes ") == snapshot(timedelta(seconds=5400))
+    assert to_timedelta("5min10sec") == snapshot(timedelta(seconds=310))
+    assert to_timedelta("0 seconds") == snapshot(timedelta(0))
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "1.5 hours",
+        "-2 hours",
+        "-1s",
+        "about 2 hours",
+        "1 hour -30 minutes",
+        "1 hour 30",
+        "2 hours later",
+    ],
+)
+def test_word_units_must_cover_the_whole_string(value):
+    with pytest.raises(ValueError, match="Invalid timedelta string format"):
+        to_timedelta(value)
 
 
 def test_empty_string():

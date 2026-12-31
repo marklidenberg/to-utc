@@ -65,6 +65,8 @@ def to_timedelta(value: Union[
     - Strings are converted as follows:
       1. Parse compact format (\d+d\d+h\d+m\d+s, e.g. "3d5h12m40s")
       2. Parse word form ("2 hours 5 minutes", e.g. "1 day 3 hours")
+      Word units require unsigned whole numbers. Signed or fractional strings
+      such as "-2 hours" and "1.5 hours" raise ValueError.
     - Common timedelta-like objects converted appropriately (timedelta, pd.Timedelta, ...)
     """
     pass
